@@ -16,19 +16,60 @@ procs - a replacement for `ps` written in Rust
 
 *procs* is a command-line tool that provides an alternative to the `ps` command.
 
+Positional `KEYWORDS` filter the process list by search. In the default
+configuration, each keyword is matched as plain text against the `User` and
+`Command` columns (numeric keywords match `Pid` instead, and only exactly);
+*--regex* and *--smart* switch to pattern matching. Which columns are
+searchable, and whether matches are exact or partial, is itself configurable
+per column (see the `[[columns]]` and `[search]` tables in the configuration
+file reference linked under RESOURCES). With multiple keywords,
+*--and*/*--or*/*--nand*/*--nor* control whether a process must match all,
+any, none-of-all, or none-of-any of them.
+
 == OPTIONS
 
+*--text*:: Match keywords as plain text (the default). Mutually exclusive with *--regex* and *--smart*.
+*--regex*:: Match a single keyword as a regular expression instead of plain text. Mutually exclusive with *--text* and *--smart*.
+*--smart*:: Match keywords as plain text unless they look like a regular expression, in which case treat them as one. Mutually exclusive with *--text* and *--regex*.
 *--and*:: Show processes that match all keywords.
 *--or*:: Show processes that match any keyword.
 *--nand*:: Hide processes that match all keywords.
 *--nor*:: Hide processes that match any keyword.
-*--watch*:: Enable watch mode for real-time updates.
-*--watch-interval <second>*:: Set the update interval for watch mode.
+*--list*:: List all valid column `kind` names, with descriptions, and exit. These names are used by *--insert*, *--only*, *--sorta*, *--sortd*, and column entries in the configuration file.
+*--thread*:: Show threads in addition to processes.
 *--tree*:: Display processes in a tree view.
+*--watch*:: Enable watch mode for real-time updates, refreshing once per second by default.
+*--watch-interval <second>*:: Set the update interval for watch mode.
+*--insert <column>*:: Insert a new column at the position of a `Slot` or `MultiSlot` column.
+*--only <column>*:: Show only columns whose `kind` name contains the given text (case-insensitive substring match), hiding the rest.
 *--sorta <column>*:: Sort processes in ascending order by the specified column.
 *--sortd <column>*:: Sort processes in descending order by the specified column.
-*--insert <column>*:: Insert a new column at the position of `Slot` or `MultiSlot`.
-*--gen-completion*:: Generate shell completion files for supported shells.
+*--color <mode>*:: Color mode: `auto` (default, based on terminal support), `always`, or `disable`.
+*--theme <mode>*:: Theme mode: `auto` (default, based on terminal background), `dark`, or `light`.
+*--pager <mode>*:: Pager mode: `auto` (default), `always`, or `disable`. See PAGER below.
+*--json*:: Print output as JSON instead of a formatted table.
+*--interval <millisec>*:: Sampling interval, in milliseconds, used to calculate throughput columns such as read/write rate. Defaults to 100.
+*--use-config <name>*:: Use a built-in configuration (`default` or `large`) instead of any configuration file. Takes priority over *--load-config* and the search order in FILES below.
+*--load-config <path>*:: Load configuration from the given file instead of searching the paths in FILES below.
+*--gen-config*:: Print a sample configuration file, reflecting the current defaults, to stdout.
+*--gen-completion <shell>*:: Generate a shell completion file for the given shell (`bash`, `elvish`, `fish`, `powershell`, or `zsh`).
+*--gen-completion-out <shell>*:: Like *--gen-completion*, but write the completion script to stdout instead of a file.
+*--gen-man-page*:: Print this man page, regenerated from the current command-line definitions, to stdout.
+*--no-header*:: Suppress the header row.
+*--procfs <path>*:: Read process information from the given path instead of `/proc`. Useful when inspecting a container or chroot from outside it.
+
+== FILES
+
+Unless overridden by *--use-config* or *--load-config*, procs searches for a
+configuration file in order and uses the first one found:
+
+. `~/.procs.toml`
+. The platform's native preferences directory for `procs` (on Linux this is the same as the path below; on macOS, `~/Library/Preferences/com.github.dalance.procs/config.toml`; on Windows, `{FOLDERID_RoamingAppData}\dalance\procs\config\config.toml`)
+. `~/.config/procs/config.toml`
+. `/etc/procs/procs.toml`
+
+If none of these exist, procs falls back to its built-in default configuration.
+Run *procs --gen-config* to print a starting point reflecting that default.
 
 == EXAMPLES
 
@@ -39,6 +80,8 @@ procs - a replacement for `ps` written in Rust
 *Search by numeric keyword*:: procs --or 6000 60000 60001 16723
 
 *Show Docker container name*:: procs growi
+
+*Search with a regular expression*:: procs --regex '^ssh-'
 
 == PAGER
 
@@ -53,7 +96,15 @@ Keyboard shortcuts are available for control.
 *p*:: Change the sort column to the previous column
 *a*:: Change the sort order to ascending
 *d*:: Change the sort order to descending
-*q*:: Quit
+*q*:: Quit (Ctrl-C also works)
+
+If *--regex* or *--smart* is active, the search keyword can also be edited live:
+
+*/*:: Start editing the regex filter
+*Enter*:: Apply the edited filter
+*Esc*:: Cancel editing and keep the previous filter
 
 == RESOURCES
 *Project source code:* https://github.com/dalance/procs
+
+*Column reference and configuration guide:* https://github.com/dalance/procs#configuration
