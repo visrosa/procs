@@ -18,13 +18,13 @@ procs - a replacement for `ps` written in Rust
 
 Positional `KEYWORDS` filter the process list by search. In the default
 configuration, each keyword is matched as plain text against the `User` and
-`Command` columns (numeric keywords match `Pid` instead, and only exactly);
+`Command` columns (a numeric keyword matches `Pid` exactly instead);
 *--regex* and *--smart* switch to pattern matching. Which columns are
-searchable, and whether matches are exact or partial, is itself configurable
-per column (see the `\[[columns]]` and `[search]` tables in the configuration
+searchable, and whether matches are exact or partial, is configurable per
+column (see the `\[[columns]]` and `[search]` tables in the configuration
 file reference linked under RESOURCES). With multiple keywords,
-*--and*/*--or*/*--nand*/*--nor* control whether a process must match all,
-any, none-of-all, or none-of-any of them.
+*--and*/*--or*/*--nand*/*--nor* control whether a process must match all of
+them, any of them, not all of them, or none of them.
 
 == OPTIONS
 
@@ -35,7 +35,7 @@ any, none-of-all, or none-of-any of them.
 *--or*:: Show processes that match any keyword.
 *--nand*:: Hide processes that match all keywords.
 *--nor*:: Hide processes that match any keyword.
-*--list*:: List all valid column `kind` names, with descriptions, and exit. These names are used by *--insert*, *--only*, *--sorta*, *--sortd*, and column entries in the configuration file.
+*--list*:: List all valid column `kind` names, with descriptions, and exit (see COLUMN KINDS below).
 *--thread*:: Show threads in addition to processes.
 *--tree*:: Display processes in a tree view.
 *--watch*:: Enable watch mode for real-time updates, refreshing once per second by default.
@@ -48,13 +48,13 @@ any, none-of-all, or none-of-any of them.
 *--theme <mode>*:: Theme mode: `auto` (default, based on terminal background), `dark`, or `light`.
 *--pager <mode>*:: Pager mode: `auto` (default), `always`, or `disable`. See PAGER below.
 *--json*:: Print output as JSON instead of a formatted table.
-*--interval <millisec>*:: Sampling interval, in milliseconds, used to calculate throughput columns such as read/write rate. Defaults to 100.
+*--interval <millisec>*:: Sampling interval, in milliseconds, between the two process snapshots used to compute throughput columns (e.g. read/write rate) and CPU usage. procs waits this long before producing output. Defaults to 100.
 *--use-config <name>*:: Use a built-in configuration (`default` or `large`) instead of any configuration file. Takes priority over *--load-config* and the search order in FILES below.
 *--load-config <path>*:: Load configuration from the given file instead of searching the paths in FILES below.
 *--gen-config*:: Print a sample configuration file, reflecting the current defaults, to stdout.
 *--gen-completion <shell>*:: Generate a shell completion file for the given shell (`bash`, `elvish`, `fish`, `powershell`, or `zsh`).
 *--gen-completion-out <shell>*:: Like *--gen-completion*, but write the completion script to stdout instead of a file.
-*--gen-man-page*:: Print this man page, regenerated from the current command-line definitions, to stdout.
+*--gen-man-page*:: Print a man page auto-generated from the current command-line definitions to stdout. This is a terser OPTIONS-only page, not a copy of the hand-authored page you are reading.
 *--no-header*:: Suppress the header row.
 *--procfs <path>*:: Read process information from the given path instead of `/proc`. Useful when inspecting a container or chroot from outside it.
 
@@ -73,9 +73,9 @@ Run *procs --gen-config* to print a starting point reflecting that default.
 
 == COLUMN KINDS
 
-Column `kind` values, used by *--insert*, *--only*, *--sorta*, *--sortd*,
-*--use-config*, and `\[[columns]]` entries in the configuration file, are
-numerous, vary by platform, and change as columns are added. Run
+Column `kind` values are numerous, vary by platform, and change as columns
+are added. They are used by *--insert*, *--only*, *--sorta*, *--sortd*,
+*--use-config*, and `\[[columns]]` entries in the configuration file. Run
 *procs --list* for the current, complete set of names and descriptions on
 this platform; see RESOURCES below for the procps-equivalent field name and
 per-platform support matrix for each one.
@@ -105,7 +105,7 @@ Keyboard shortcuts are available for control.
 *p*:: Change the sort column to the previous column
 *a*:: Change the sort order to ascending
 *d*:: Change the sort order to descending
-*q*:: Quit (Ctrl-C also works)
+*q*:: Quit. On Windows, Ctrl-C also quits cleanly; on other platforms Ctrl-C kills the process without restoring the terminal — use `q` instead.
 
 If *--regex* or *--smart* is active, the search keyword can also be edited live:
 
