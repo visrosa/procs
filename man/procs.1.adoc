@@ -71,6 +71,15 @@ configuration file in order and uses the first one found:
 If none of these exist, procs falls back to its built-in default configuration.
 Run *procs --gen-config* to print a starting point reflecting that default.
 
+== COLUMN KINDS
+
+Column `kind` values, used by *--insert*, *--only*, *--sorta*, *--sortd*,
+*--use-config*, and `[[columns]]` entries in the configuration file, are
+numerous, vary by platform, and change as columns are added. Run
+*procs --list* for the current, complete set of names and descriptions on
+this platform; see RESOURCES below for the procps-equivalent field name and
+per-platform support matrix for each one.
+
 == EXAMPLES
 
 *Show all processes*:: procs
@@ -107,4 +116,4 @@ If *--regex* or *--smart* is active, the search keyword can also be edited live:
 == RESOURCES
 *Project source code:* https://github.com/dalance/procs
 
-*Column reference and configuration guide:* https://github.com/dalance/procs#configuration
+*Configuration file schema, styling, and per-platform column support:* https://github.com/dalance/procs#configuration
