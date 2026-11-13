@@ -13,6 +13,8 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 #[cfg(not(target_os = "windows"))]
 use uzers::UsersCache;
 
+const ANSI_RESET: &str = "\u{1b}[0m";
+
 impl From<ArgThemeMode> for ConfigTheme {
     fn from(item: ArgThemeMode) -> Self {
         match item {
@@ -216,11 +218,25 @@ pub fn truncate(s: &'_ str, width: usize) -> Cow<'_, str> {
         }
         buf.push(c);
     }
-    if let Some(buf) = ret {
+    if let Some(mut buf) = ret {
+        // Truncation discards everything after the cut point, including any trailing
+        // ANSI reset. Without it the terminal keeps the last style after procs exits.
+        if buf.contains('\u{1b}') {
+            buf.push_str(ANSI_RESET);
+        }
         Cow::Owned(buf)
     } else {
         Cow::Borrowed(s)
     }
+}
+
+/// Replace control characters with spaces.
+///
+/// Process command lines are fully attacker-controlled, so any ESC/CSI/OSC
+/// sequence they contain would otherwise be interpreted by the terminal of
+/// whoever runs procs.
+pub fn sanitize_control_chars(s: &str) -> String {
+    s.replace(|c: char| char::is_control(c), " ")
 }
 
 /// Trim trailing whitespace from a string that may contain ANSI escape sequences.
@@ -280,22 +296,6 @@ pub unsafe fn get_sys_value(
         ::std::ptr::null_mut(),
         0,
     ) == 0
-}
-
-#[cfg(target_os = "windows")]
-pub fn format_sid(sid: &[u64], abbr: bool) -> String {
-    let mut ret = format!("S-{}-{}-{}", sid[0], sid[1], sid[2]);
-    if sid.len() > 3 {
-        if abbr {
-            ret = format!("{}-...-{}", ret, sid[sid.len() - 1]);
-        } else {
-            for s in sid.iter().skip(3) {
-                ret = format!("{}-{}", ret, s);
-            }
-        }
-    }
-
-    ret
 }
 
 pub fn bytify(x: u64) -> String {
@@ -381,5 +381,52 @@ pub fn process_new(
         procfs::process::Process::new_with_root(path)
     } else {
         procfs::process::Process::new(pid)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_truncate_keeps_reset_for_styled_text() {
+        let styled = "\u{1b}[1;37mabcdef\u{1b}[0m";
+        assert_eq!(truncate(styled, 3), "\u{1b}[1;37mabc\u{1b}[0m");
+    }
+
+    #[test]
+    fn test_truncate_plain_text_unchanged() {
+        assert_eq!(truncate("abcdef", 3), "abc");
+        assert_eq!(truncate("abcdef", 6), "abcdef");
+    }
+
+    #[test]
+    fn test_ansi_trim_end_keeps_reset() {
+        // Trailing padding inside a styled column: trimming it must not drop the reset.
+        let row = "\u{1b}[1;37mCommand   \u{1b}[0m";
+        let trimmed = ansi_trim_end(row);
+        assert!(trimmed.ends_with(ANSI_RESET), "{trimmed:?}");
+        assert_eq!(console::strip_ansi_codes(&trimmed), "Command");
+    }
+
+    #[test]
+    fn test_ansi_trim_end_without_trailing_space_unchanged() {
+        let row = "\u{1b}[1;37mCommand\u{1b}[0m";
+        assert_eq!(ansi_trim_end(row), row);
+    }
+
+    #[test]
+    fn test_sanitize_control_chars() {
+        // OSC 52 clipboard-write sequence embedded in a crafted argv0
+        let injected = "\u{1b}]52;c;bWFya2Vy\u{7}sleep\t60\nrm -rf /";
+        let sanitized = sanitize_control_chars(injected);
+        assert_eq!(sanitized, " ]52;c;bWFya2Vy sleep 60 rm -rf /");
+        assert!(!sanitized.chars().any(char::is_control));
+
+        // CSI sequences are neutralized too
+        assert_eq!(sanitize_control_chars("\u{1b}[2J\u{1b}[H"), " [2J [H");
+
+        // Normal command lines are untouched
+        assert_eq!(sanitize_control_chars("/bin/sleep 60"), "/bin/sleep 60");
     }
 }
